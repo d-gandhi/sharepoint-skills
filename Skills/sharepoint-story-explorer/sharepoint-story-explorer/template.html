@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SharePoint Story Explorer</title>
+<style>
+:root{--green:#165b4b;--ink:#172b36;--cream:#f7f8f5;--line:#e1e8e4}
+*{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font-family:Segoe UI,system-ui,sans-serif}
+button,input,select{font:inherit}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #9bc65d;outline-offset:3px}
+.wrap{max-width:1180px;margin:auto;padding:0 24px}.top{background:#fff;border-bottom:1px solid var(--line)}.topin{height:72px;display:flex;align-items:center;justify-content:space-between}
+.brand{font-weight:800}.brand span{color:#36775c}.hero{background:#0e443a;color:#fff}.heroin{padding:48px 24px}.hero h1{font-size:clamp(38px,6vw,64px);margin:12px 0}.hero h1 em{color:#d9efac;font-family:Georgia,serif}
+.main{padding:28px 24px 64px}.toolbar{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.tabs,.tools{display:flex;gap:8px}.tab,.tools input,.tools select{border:1px solid var(--line);background:#fff;border-radius:9px;padding:10px 14px}.tab.active{background:var(--green);color:#fff}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:24px}.card{background:#fff;border:1px solid var(--line);border-radius:15px;overflow:hidden}.cover{width:100%;height:180px;object-fit:cover;background:#dfe9e3}.cardbody{padding:18px}.tag{display:inline-block;background:#eaf2e4;color:#32684b;border-radius:6px;padding:6px 8px;font-size:12px}.card h2{font-size:20px}.summary{color:#647580;line-height:1.55}.read{border:0;background:none;color:var(--green);font-weight:700;padding:8px 0}
+.timeline{margin-top:24px}.event{background:#fff;border:1px solid var(--line);border-radius:15px;padding:18px;margin-bottom:12px}.event h2{margin:8px 0}.eventdate{color:#488366;font-weight:700}
+.spot{display:grid;grid-template-columns:1fr 1fr;background:#fff;border-radius:15px;overflow:hidden;margin-top:24px}.spot .cover{height:100%;min-height:360px}.spotcopy{padding:36px}.spotcopy h2{font-size:36px}.spotnav{display:flex;justify-content:space-between;margin-top:14px}.spotnav button{border:1px solid var(--line);background:#fff;border-radius:9px;padding:10px}
+.modalback{position:fixed;inset:0;background:#0a211bcc;display:none;align-items:center;justify-content:center;padding:18px}.modalback.open{display:flex}.modal{position:relative;width:min(760px,100%);max-height:90vh;overflow:auto;background:#fff;border-radius:15px}.modalcontent{padding:28px}.close{position:absolute;right:12px;top:12px;width:38px;height:38px;border:0;border-radius:50%;background:#fff;font-size:24px}.hidden{display:none!important}.empty{margin-top:24px;padding:40px;text-align:center;background:#fff;border-radius:15px}
+.source{display:inline-block;margin-top:12px;color:var(--green)}@media(max-width:800px){.grid{grid-template-columns:repeat(2,1fr)}.spot{grid-template-columns:1fr}}@media(max-width:560px){.wrap,.main,.heroin{padding-left:18px;padding-right:18px}.grid{grid-template-columns:1fr}.toolbar{align-items:stretch}.tools{width:100%}.tools input{width:100%}.tabs{width:100%}.tab{flex:1}.spotcopy{padding:24px}.spotcopy h2{font-size:28px}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap topin"><div class="brand">our<span>stories.</span></div></div></header>
+<section class="hero"><div class="wrap heroin"><h1>Every person has<br><em>a story worth sharing.</em></h1></div></section>
+<main class="wrap main">
+<div class="toolbar">
+<div class="tabs" role="tablist" aria-label="Story views">
+<button class="tab active" type="button" role="tab" aria-selected="true" data-view="gallery">Gallery</button>
+<button class="tab" type="button" role="tab" aria-selected="false" data-view="timeline">Timeline</button>
+<button class="tab" type="button" role="tab" aria-selected="false" data-view="spotlight">Spotlight</button>
+</div>
+<div class="tools"><input id="search" type="search" aria-label="Search stories" placeholder="Search stories or people"><select id="category" aria-label="Filter category"><option value="">All categories</option></select></div>
+</div>
+<div id="gallery" class="grid"></div><div id="timeline" class="timeline hidden"></div><div id="spotlight" class="hidden"></div>
+</main>
+<div id="modalback" class="modalback" role="presentation">
+<article class="modal" role="dialog" aria-modal="true" aria-labelledby="modaltitle">
+<button id="close" class="close" type="button" aria-label="Close story">×</button>
+<div class="modalcontent"><span id="modaltag" class="tag"></span><h2 id="modaltitle"></h2><p id="modalmeta"></p><div id="modalbody"></div><a id="modalsource" class="source" target="_blank" rel="noopener noreferrer">View original SharePoint story</a></div>
+</article></div>
+<script>
+const STORIES = /*__STORY_DATA__*/ [];
+const placeholder='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="390"><rect width="640" height="390" fill="#e2ece6"/><circle cx="320" cy="155" r="58" fill="#b2d1be"/><path d="M190 330Q320 150 450 330" fill="#b2d1be"/></svg>');
+const escapeHtml=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+let view='gallery',selected=0;
+const categories=[...new Set(STORIES.map(s=>s.category||'Other stories'))].sort();
+categories.forEach(c=>{const o=document.createElement('option');o.textContent=c;o.value=c;$('category').appendChild(o)});
+function dateFmt(s){return s?new Date(s+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'Date not specified'}
+function filtered(){const q=$('search').value.toLowerCase().trim(),c=$('category').value;return STORIES.filter(s=>(!c||(s.category||'Other stories')===c)&&[s.title,s.author,s.category,s.summary,...(Array.isArray(s.body)?s.body:[s.body])].join(' ').toLowerCase().includes(q))}
+function openStory(id){const s=STORIES.find(x=>String(x.id)===String(id));if(!s)return;$('modaltag').textContent=s.category||'Other stories';$('modaltitle').textContent=s.title;$('modalmeta').textContent='By '+(s.author||'Author not specified')+' · '+dateFmt(s.date);$('modalbody').innerHTML=(Array.isArray(s.body)?s.body:[s.body]).filter(Boolean).map(p=>'<p>'+escapeHtml(p)+'</p>').join('');$('modalsource').href=s.sourceUrl;$('modalback').classList.add('open');document.body.style.overflow='hidden';$('close').focus()}
+function closeStory(){ $('modalback').classList.remove('open');document.body.style.overflow='' }
+function render(){
+const arr=filtered();$('gallery').classList.toggle('hidden',view!=='gallery');$('timeline').classList.toggle('hidden',view!=='timeline');$('spotlight').classList.toggle('hidden',view!=='spotlight');
+const empty='<div class="empty">No stories match your search.</div>';
+if(view==='gallery')$('gallery').innerHTML=arr.length?arr.map(s=>'<article class="card"><img class="cover" src="'+escapeHtml(s.image||placeholder)+'" alt="Story image for '+escapeHtml(s.title)+'"><div class="cardbody"><span class="tag">'+escapeHtml(s.category||'Other stories')+'</span><h2>'+escapeHtml(s.title)+'</h2><p class="summary">'+escapeHtml(s.summary||s.body?.[0]||'')+'</p><button class="read" type="button" data-open="'+escapeHtml(s.id)+'">Read story</button></div></article>').join(''):empty;
+if(view==='timeline')$('timeline').innerHTML=arr.some(s=>s.date)?arr.filter(s=>s.date).sort((a,b)=>b.date.localeCompare(a.date)).map(s=>'<article class="event"><div class="eventdate">'+dateFmt(s.date)+'</div><h2>'+escapeHtml(s.title)+'</h2><p>'+escapeHtml(s.summary||'')+'</p><button class="read" type="button" data-open="'+escapeHtml(s.id)+'">Read story</button></article>').join(''):empty;
+if(view==='spotlight'){if(!arr.length){$('spotlight').innerHTML=empty;return}selected=Math.min(selected,arr.length-1);const s=arr[selected];$('spotlight').innerHTML='<article class="spot"><img class="cover" src="'+escapeHtml(s.image||placeholder)+'" alt="Story image for '+escapeHtml(s.title)+'"><div class="spotcopy"><span class="tag">'+escapeHtml(s.category||'Other stories')+'</span><h2>'+escapeHtml(s.title)+'</h2><p>'+escapeHtml(s.summary||'')+'</p><button class="read" type="button" data-open="'+escapeHtml(s.id)+'">Read story</button></div></article><div class="spotnav"><button type="button" id="prev">Previous</button><span>'+ (selected+1)+' of '+arr.length+'</span><button type="button" id="next">Next</button></div>'; $('prev').onclick=()=>{selected=(selected-1+arr.length)%arr.length;render()};$('next').onclick=()=>{selected=(selected+1)%arr.length;render()}}
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-open]');if(b)openStory(b.dataset.open)});
+document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>{view=b.dataset.view;selected=0;document.querySelectorAll('[data-view]').forEach(x=>{x.classList.toggle('active',x===b);x.setAttribute('aria-selected',String(x===b))});render()}));
+$('search').addEventListener('input',()=>{selected=0;render()});$('category').addEventListener('change',()=>{selected=0;render()});$('close').addEventListener('click',closeStory);$('modalback').addEventListener('click',e=>{if(e.target===$('modalback'))closeStory()});document.addEventListener('keydown',e=>{if(e.key==='Escape')closeStory()});render();
+</script>
+</body>
+</html>
